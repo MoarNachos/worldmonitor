@@ -4,8 +4,17 @@ import { resolve, dirname, extname } from 'path';
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import { brotliCompress } from 'zlib';
 import { promisify } from 'util';
+import dns from 'dns';
+import { Agent, setGlobalDispatcher } from 'undici';
 import pkg from './package.json';
 import { VARIANT_META } from './src/config/variant-meta';
+
+// Force IPv4 for all server-side fetch() calls.
+// Node 18's built-in fetch (undici) uses Happy Eyeballs and tries IPv6 first,
+// but many public APIs (GDELT, EIA, NASA FIRMS, FRED) have broken IPv6
+// endpoints that time out. Both fixes are applied for maximum compatibility.
+dns.setDefaultResultOrder('ipv4first');
+setGlobalDispatcher(new Agent({ connect: { family: 4 } }));
 
 const isE2E = process.env.VITE_E2E === '1';
 const isDesktopBuild = process.env.VITE_DESKTOP_RUNTIME === '1';
@@ -109,6 +118,52 @@ function htmlVariantPlugin(): Plugin {
       }
 
       return result;
+    },
+  };
+}
+
+function rssProxyPlugin(): Plugin {
+  return {
+    name: 'rss-proxy-dev',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/rss-proxy')) return next();
+
+        const url = new URL(req.url, 'http://localhost');
+        const feedUrl = url.searchParams.get('url');
+
+        if (!feedUrl) {
+          res.statusCode = 400;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'Missing url parameter' }));
+          return;
+        }
+
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 15000);
+          const response = await fetch(feedUrl, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+              'Accept': 'application/rss+xml, application/xml, text/xml, */*',
+              'Accept-Language': 'en-US,en;q=0.9',
+            },
+            signal: controller.signal,
+          });
+          clearTimeout(timer);
+          const data = await response.text();
+          res.statusCode = response.status;
+          res.setHeader('Content-Type', 'application/xml');
+          res.setHeader('Cache-Control', 'public, max-age=300');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          res.end(data);
+        } catch (error: unknown) {
+          const isTimeout = (error as Error)?.name === 'AbortError';
+          res.statusCode = isTimeout ? 504 : 502;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: isTimeout ? 'Feed timeout' : 'Failed to fetch feed' }));
+        }
+      });
     },
   };
 }
@@ -601,11 +656,13 @@ function gpsjamDevPlugin(): Plugin {
 }
 
 export default defineConfig({
+  envPrefix: ['VITE_', 'GROQ_', 'OPENROUTER_', 'FRED_', 'EIA_', 'NASA_', 'ACLED_', 'FINNHUB_', 'AISSTREAM_', 'CLOUDFLARE_', 'WINGBITS_', 'UPSTASH_', 'WORLDMONITOR_', 'OPENSKY_', 'WS_'],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
   plugins: [
     htmlVariantPlugin(),
+    rssProxyPlugin(),
     polymarketPlugin(),
     rssProxyPlugin(),
     youtubeLivePlugin(),

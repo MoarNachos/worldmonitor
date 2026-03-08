@@ -17,6 +17,7 @@ const PRODUCTION_PATTERNS: RegExp[] = [
 const DEV_PATTERNS: RegExp[] = [
   /^https?:\/\/localhost(:\d+)?$/,
   /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
+  /^https?:\/\/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?$/,
 ];
 
 const ALLOWED_ORIGIN_PATTERNS: RegExp[] =

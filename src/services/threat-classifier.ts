@@ -12,7 +12,7 @@ export interface ThreatClassification {
   source: 'keyword' | 'ml' | 'llm';
 }
 
-import { getCSSColor } from '@/utils';
+import { getCSSColor } from '@/utils/theme-colors';
 
 /** @deprecated Use getThreatColor() instead for runtime CSS variable reads */
 export const THREAT_COLORS: Record<ThreatLevel, string> = {
@@ -43,10 +43,8 @@ export const THREAT_PRIORITY: Record<ThreatLevel, number> = {
   info: 1,
 };
 
-import { t } from '@/services/i18n';
-
 export function getThreatLabel(level: ThreatLevel): string {
-  return t(`components.threatLabels.${level}`);
+  return THREAT_LABELS[level];
 }
 
 export const THREAT_LABELS: Record<ThreatLevel, string> = {

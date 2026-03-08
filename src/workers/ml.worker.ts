@@ -9,7 +9,10 @@ import { storeVectors, searchVectors, getCount, resetStore, sanitizeTitle, type 
 
 // Configure transformers.js
 env.allowLocalModels = false;
-env.useBrowserCache = true;
+// Disable browser cache: IndexedDB is unavailable in some deployment environments
+// (remote dev servers, certain browser security contexts). Models are downloaded
+// per-session from HuggingFace. Re-enable if deploying to a context with storage access.
+env.useBrowserCache = false;
 
 // Message types
 interface InitMessage {

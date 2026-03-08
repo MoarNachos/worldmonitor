@@ -3,7 +3,7 @@ import type { UnifiedAlert } from '@/services/cross-module-integration';
 import { suppressTrendingTerm } from '@/services/trending-keywords';
 import { escapeHtml } from '@/utils/sanitize';
 import { getCSSColor } from '@/utils';
-import { getSignalContext, type SignalType } from '@/utils/analysis-constants';
+import { getSignalContext, type SignalType } from '@/utils/signal-context';
 import { t } from '@/services/i18n';
 
 export class SignalModal {
